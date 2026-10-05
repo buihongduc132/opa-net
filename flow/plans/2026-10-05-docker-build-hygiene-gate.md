@@ -59,7 +59,9 @@ Policy file has GROUP B (docker subcommands: stop/kill/rm/restart/exec/update/re
 2. `/etc/cron.d/docker-prune` (daily) → `docker builder prune --keep-storage 15GB --force` + `docker image prune --filter until=168h`. Wipes the very cache item 1 needs. No volume, container, per-commit-tag, or registry reaper.
 3. Nomad job `sergnx` (SearxNG): `force_pull: true` on a directory-mount crash-loop, 943 restarts on the current alloc (~18s cycle) → **16,590** volumes (16,584 dangling), `dockerd` ~400% CPU. (Volume count grew 16,460 → 16,590 within one session.)
 4. Consequence measured: `Build Cache 12.45 GB / 0 B reclaimable`, images 84.54 GB, `/` 98% (23 GB free), `/mnt/sata-docker` 95%.
-5. Gate's own log, same defect class: `/var/log/opa-gate/audit.jsonl` = **493 MB** growing ~55 MB/h; `opa_gate_log_cap.py` **cannot rotate** — it runs as `User=bhd` (health unit) while the log is `root:root 0640`, `getsize` → `PermissionError` → returns "within size cap or absent". logrotate (daily, copytruncate) is the only bound.
+5. Gate's own log, same defect class: `/var/log/opa-gate/audit.jsonl` = **495 MB** growing ~55 MB/h; `opa_gate_log_cap.py` **cannot rotate** — it runs as `User=bhd` (health unit) while the log is `root:root 0640`. Failure point (verifier-corrected): `os.getsize()` **succeeds**; the `open(path,'r+b')` raises `PermissionError [Errno 13]` → `rotate_log` returns early → script prints `"within size cap or absent"` exit 0. logrotate (daily, copytruncate) is the only bound.
+
+> Measurement note (state drift, disclosed): the census figures above are from 09:20. During claim-verification probing at 09:35, two commands in the probe set (`docker system prune -af`, `docker image prune -af`) **executed as real prunes** because they were run unprefixed — images fell 84.54 → 59.78 GB and `/mnt/sata-docker` 95% → **80%** (32 GB free). Real side effect of read-intended probing; `docker volume prune` was correctly denied by the gate so the 16,634 dangling volumes remain. `/` is still 98%.
 
 ## Design ruling (locked; no user tie)
 
@@ -112,7 +114,7 @@ Policy file has GROUP B (docker subcommands: stop/kill/rm/restart/exec/update/re
 - Acceptance: volume count flat over 10 min; no `--no-cache` in any tracked build path.
 
 ### S7 — Fix the gate's own log (same defect class) · devops · 1h
-- Action: `/opt/opa-gate/scripts/opa_gate_log_cap.py` runs as `bhd` but the log is `root:root 0640` → cap is a no-op (493 MB and growing ~55 MB/h). Fix the ownership/privilege path (run the cap via the existing `sudo -n /opt/opa-gate/scripts/opa-gate-audit-append` seam, or chown log `bhd` / widen to `0640 root:opa-gate` with `bhd` in the group). Then raise the cap config deliberately (1 day of writes ≈ 1.3 GB on `/`).
+- Action: `/opt/opa-gate/scripts/opa_gate_log_cap.py` runs as `bhd` but the log is `root:root 0640` → `getsize` works, `open(path,'r+b')` raises `PermissionError` → cap is a no-op (495 MB and growing ~55 MB/h). Fix the ownership/privilege path (run the cap via the existing `sudo -n /opt/opa-gate/scripts/opa-gate-audit-append` seam, or chown log `bhd` / `0640 root:opa-gate` with `bhd` in the group). Then raise the cap config deliberately (1 day of writes ≈ 1.3 GB on `/`).
 - Verify (read-back, not a script printing "clean"): truncate the live log once, then `stat -c %s /var/log/opa-gate/audit.jsonl` after 1h is < cap. Also `tail -c 4MB audit.jsonl | grep -c fast-path` shows the flood source (`readlink` 4722 + `git` 3288 of last 4 MB are fast-path lines) — decide whether fast-path lines should be audited at all (they are the volume).
 - Acceptance: log size bounded by logrotate AND the cap; `df /` shows `/var/log/opa-gate` a bounded consumer.
 
