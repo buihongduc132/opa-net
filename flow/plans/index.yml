@@ -13,3 +13,5 @@ documents:
     title: Ban shallow heavy scans — gotcha appendix
   - file: gate-home-wide-find-grep.md
     title: Home-wide find/grep gate
+  - file: 2026-10-05-docker-build-hygiene-gate.md
+    title: Host-wide OPA gate vs non-cache/no-cleanup docker builds — GROUP M rules + agent-PATH hole + cache-survival fixes
