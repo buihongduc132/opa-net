@@ -15,3 +15,9 @@ PIDs already exited when investigated → exact argv/caller NOT VERIFIED.
 
 ## Rule
 Every subprocess gate MUST be bounded by something the child itself carries (RLIMIT_CPU / `timeout` wrapper), not only by the parent's timer.
+
+## Follow-up 2026-12-01 — what our side actually does
+- PROVEN bug: pi/hermes/zcode adapters spawned `bun bin/pi-opa-net.js eval` with NO timeout and no kill → a hung evaluator lives forever. Fixed: shared `src/util/spawnEval.ts`, SIGKILL after `PIOPANET_EVAL_TIMEOUT_MS` (default 10s). Reaper also kills `bun … pi-opa-net.js eval` >90s.
+- PROVEN cost: current main splits compound commands → 1 `opa` + 1 `git` spawn PER segment (~37 ms each, linear). 2000-segment `&&` chain = ~75 s CPU. v0.6.0 (deployed on main4) does not split: constant ~0.35 s.
+- NOT reproduced: any input making `opa eval` itself spin. 3.6 MB / 100k-arg inputs eval in ≤0.08 s against both policy versions.
+- Still unknown: exact argv of PIDs 2430943 / 1653388.

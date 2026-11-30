@@ -1,7 +1,6 @@
-import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import type { DecisionOutput } from '../output/DecisionBuilder.ts';
+import { spawnEval } from '../util/spawnEval.ts';
 import { type AuditSink, createFilesystemAuditSink, writeAuditEntry } from './audit.ts';
 
 /** Fail-closed block reason — mirrors pi-safety-net's REASON_SAFETY_NET_FAILED_CLOSED. */
@@ -100,39 +99,7 @@ function isStrictMode(): boolean {
  * Mirrors pi-safety-net's `?? analyzeCommand` default.
  */
 async function defaultEvalCommand(command: string, opts?: EvalOpts): Promise<DecisionOutput> {
-  const binPath = resolve(fileURLToPath(import.meta.url), '../../../bin/pi-opa-net.js');
-  const cwd = opts?.cwd ?? process.cwd();
-
-  return new Promise((accept, reject) => {
-    const child = spawn('bun', [binPath, 'eval', command, '--json'], {
-      cwd,
-      env: opts?.env ?? process.env,
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', (d: Buffer) => {
-      stdout += d.toString();
-    });
-    child.stderr.on('data', (d: Buffer) => {
-      stderr += d.toString();
-    });
-    child.on('error', reject);
-    child.on('close', (code: number | null) => {
-      if (code !== 0 && code !== 2) {
-        // Exit code 0 = allow, 2 = deny. Anything else = subprocess error.
-        reject(new Error(`pi-opa-net eval exited ${code}: ${stderr}`));
-        return;
-      }
-      try {
-        const decision = JSON.parse(stdout.trim()) as DecisionOutput;
-        accept(decision);
-      } catch (err) {
-        reject(
-          new Error(`pi-opa-net eval non-JSON stdout: ${stdout.slice(0, 200)}\nstderr: ${stderr}`),
-        );
-      }
-    });
-  });
+  return spawnEval(command, { cwd: opts?.cwd, env: opts?.env });
 }
 
 /** @internal — exported for test coverage */
