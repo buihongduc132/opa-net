@@ -183,6 +183,13 @@ Solutions: path-likeness heuristic (`/` or leading `.` `~`) picks path positiona
 Ref: 2026-08-16_worktree-path-last-positional-bug.md
 </lesson_learn>
 
+<lesson_learn>
+2: orphaned `opa eval` ran 23–46h at ~98% CPU on bhd-main4; parent-side timeouts die with the parent
+Context: caller unknown (PIDs gone); fleet has many OPA callers
+Solutions: ops/opa-reaper systemd timer (kill one-shot opa >90s) + engine runs opa under prlimit --cpu + SIGKILL
+Ref: 2026-11-30_runaway-opa-eval-cpu.md
+</lesson_learn>
+
 ## References
 
 - [pi-safety-net](https://github.com/buihongduc132/pi-safety-net) — reference pi extension

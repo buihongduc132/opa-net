@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -76,8 +76,10 @@ export class OpaCliEngine implements DecisionEngine {
       }
 
       fullArgs.push('-i', inFile, query);
-      const { stdout } = await execFileAsync(this.resolveBinary(), fullArgs, {
+      const [file, argv] = cpuBounded(this.resolveBinary(), fullArgs, this.config.timeoutMs);
+      const { stdout } = await execFileAsync(file, argv, {
         timeout: this.config.timeoutMs,
+        killSignal: 'SIGKILL',
         maxBuffer: 4 * 1024 * 1024,
         env: process.env,
       });
@@ -144,6 +146,24 @@ export class OpaCliEngine implements DecisionEngine {
       durationMs,
     };
   }
+}
+
+const PRLIMIT = '/usr/bin/prlimit';
+
+/**
+ * Wrap the opa call in a kernel CPU-time limit (RLIMIT_CPU) so a runaway eval dies
+ * even when the parent is gone before its own timeout fires (orphan case).
+ * Falls back to the bare binary when prlimit is unavailable.
+ */
+export function cpuBounded(
+  binary: string,
+  args: string[],
+  timeoutMs: number,
+  hasPrlimit: boolean = existsSync(PRLIMIT),
+): [string, string[]] {
+  if (!hasPrlimit) return [binary, args];
+  const cpuSec = Math.max(2, Math.ceil(timeoutMs / 1000) + 1);
+  return [PRLIMIT, [`--cpu=${cpuSec}`, '--', binary, ...args]];
 }
 
 interface OpaResult {

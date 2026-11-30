@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { EngineConfig } from '../../../src/config/Config.ts';
-import { OpaCliEngine, probeOpaVersion } from '../../../src/engine/OpaCliEngine.ts';
+import { OpaCliEngine, cpuBounded, probeOpaVersion } from '../../../src/engine/OpaCliEngine.ts';
 import type { ParsedCommand } from '../../../src/parser/types.ts';
 
 const ROOT = resolve(import.meta.dir, '../../../');
@@ -135,5 +135,19 @@ describe.skipIf(!opaAvailable)('probeOpaVersion', () => {
   it('returns empty string for missing binary', async () => {
     const v = await probeOpaVersion('/nonexistent/opa');
     expect(v).toBe('');
+  });
+});
+
+describe('cpuBounded', () => {
+  it('wraps opa in prlimit with CPU seconds = ceil(timeout)+1', () => {
+    const [file, argv] = cpuBounded('opa', ['eval', 'x'], 1500, true);
+    expect(file).toBe('/usr/bin/prlimit');
+    expect(argv).toEqual(['--cpu=3', '--', 'opa', 'eval', 'x']);
+  });
+  it('floors CPU limit at 2s', () => {
+    expect(cpuBounded('opa', [], 100, true)[1][0]).toBe('--cpu=2');
+  });
+  it('falls back to bare binary without prlimit', () => {
+    expect(cpuBounded('opa', ['eval'], 1500, false)).toEqual(['opa', ['eval']]);
   });
 });

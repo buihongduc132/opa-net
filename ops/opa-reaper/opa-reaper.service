@@ -1,0 +1,8 @@
+[Unit]
+Description=opa-reaper — kill runaway one-shot opa processes (>90s)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/opa-reaper
+Nice=19
+TimeoutStartSec=30
