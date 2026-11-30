@@ -4,9 +4,8 @@
 # whose parent died before its own timeout fired.
 set -euo pipefail
 MAX_AGE="${OPA_REAPER_MAX_AGE:-90}"
-ps -eo pid=,etimes=,user=,args= | while read -r pid age user args; do
-  read -r exe sub _ <<<"$args"
-  [[ "$(basename -- "$exe")" == opa ]] || continue
+{ ps -C opa -o pid=,etimes=,user=,args= || true; } | while read -r pid age user args; do
+  read -r _ sub _ <<<"$args"
   case "$sub" in run|server) continue ;; esac
   (( age > MAX_AGE )) || continue
   logger -t opa-reaper "kill pid=$pid user=$user age=${age}s args=${args:0:300}" 2>/dev/null || true
