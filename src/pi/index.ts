@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { markHookRegistered } from './runtime-self-check.ts';
+import { markHookRegistered } from './hook-state.ts';
 import { registerToolCallEvent } from './tool-call.ts';
 
 type PiExtensionApi = Parameters<typeof registerToolCallEvent>[0];

@@ -9,7 +9,8 @@ const DIR = resolve(import.meta.dir, '../../src/pi');
 function localImports(file: string): string[] {
   const src = readFileSync(join(DIR, file), 'utf-8');
   const out: string[] = [];
-  for (const m of src.matchAll(/(?:import|export)[^'"]*from\s+['"]\.\/([^'"]+)['"]/g)) out.push(m[1]);
+  for (const m of src.matchAll(/(?:import|export)[^'"]*from\s+['"]\.\/([^'"]+)['"]/g))
+    out.push(m[1]);
   return out;
 }
 

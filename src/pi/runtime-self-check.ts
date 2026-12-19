@@ -22,22 +22,12 @@ type SelfCheckResult = { ok: boolean; checks: SelfCheckEntry[] };
 const __FILENAME = fileURLToPath(import.meta.url);
 const REPO_ROOT = resolve(dirname(__FILENAME), '../../');
 
-let hookRegistered = false;
-
-/** Called by the extension loader after registerToolCallEvent succeeds. */
-export function markHookRegistered(): void {
-  hookRegistered = true;
-}
-
-/** Test-only reset so each test starts from clean module state (A4 macos flake). */
-export function __resetHookRegistrationForTest(): void {
-  hookRegistered = false;
-}
-
-/** True once the loader has registered the tool_call hook. */
-export function isHookRegistered(): boolean {
-  return hookRegistered;
-}
+export {
+  __resetHookRegistrationForTest,
+  isHookRegistered,
+  markHookRegistered,
+} from './hook-state.ts';
+import { isHookRegistered } from './hook-state.ts';
 
 function readPackageJson(): Record<string, unknown> {
   return JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf-8'));
